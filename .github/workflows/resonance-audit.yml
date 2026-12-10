@@ -27,3 +27,6 @@ jobs:
 
       - name: Verify Collective Six-Vector Balance
         run: python collective_balance.py
+
+      - name: Verify Environmental-Intentional Resolver
+        run: python resolver_reference.py
