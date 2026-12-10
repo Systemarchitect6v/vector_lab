@@ -33,3 +33,6 @@ jobs:
 
       - name: Verify Environmental Load Model
         run: python environmental_load_reference.py
+
+      - name: Verify Integrated Interaction Resolver
+        run: python interaction_resolver_reference.py
