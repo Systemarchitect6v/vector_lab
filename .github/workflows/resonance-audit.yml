@@ -30,3 +30,6 @@ jobs:
 
       - name: Verify Environmental-Intentional Resolver
         run: python resolver_reference.py
+
+      - name: Verify Environmental Load Model
+        run: python environmental_load_reference.py
