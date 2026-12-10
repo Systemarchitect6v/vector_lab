@@ -24,3 +24,6 @@ jobs:
 
       - name: Run Resonance Audit
         run: python audit_resonance.py
+
+      - name: Verify Collective Six-Vector Balance
+        run: python collective_balance.py
