@@ -1,7 +1,7 @@
 # 6-Vector Framework — Master Specification
 
 **Author:** Kevin Bynum  
-**Revision:** 0.1 — foundational alignment  
+**Revision:** 0.2 — consolidated mathematical and computational baseline  
 **Date:** 2026-12-09  
 **Status:** Working research specification; not a validated navigation system
 
@@ -38,7 +38,7 @@ $$
 \boldsymbol\tau_{\mathrm{net}}=\sum_i\mathbf r_i\times\mathbf F_i.
 $$
 
-Here, $\mathbf r_i$ is measured from the body's center of mass. The forces and torques must then enter an appropriate dynamical model. This example illustrates a possible physical bridge; it is not a completed mapping for the framework. Six scalar directional readings alone do not generally determine net torque or full six-degree-of-freedom motion.
+Here, $\mathbf r_i$ is measured from the body's center of mass. The forces and torques must then enter an appropriate dynamical model. This relationship is implemented in the provisional physical reference model described in Section 6.1; a calibrated environmental mapping remains open. Six scalar directional readings alone do not generally determine net torque or full six-degree-of-freedom motion.
 
 ### 2.4 Dynamic balance
 
@@ -53,13 +53,13 @@ The following notation is adopted provisionally for documentation and implementa
 | Symbol | Definition | Status |
 |---|---|---|
 | $\Psi(6v)$ | Name for the overall six-vector framework; specify the particular representation whenever used mathematically | Terminology convention |
-| $\mathbf d$ | Six directional environmental interaction components, ordered Forward, Aft, Port, Starboard, Zenith, Nadir | Concept defined; physical measurement mapping open |
+| $\mathbf d$ | Six directional environmental interaction components, ordered Forward, Aft, Port, Starboard, Zenith, Nadir | Concept defined; six-region load reference implemented; calibrated measurement mapping open |
 | $\mathbf k$ | Body rate state $[v_x,v_y,v_z,\omega_x,\omega_y,\omega_z]^T$ | Established kinematic representation |
-| $\mathbf V$ | Environmental state mapped into the common computational representation | Physical mapping open |
-| $\mathbf U$ | Intentional or commanded state mapped into the same representation | Physical mapping open |
+| $\mathbf V$ | Environmental state mapped into the common computational representation | Provisional load-aligned mapping implemented; measured mapping open |
+| $\mathbf U$ | Intentional or commanded state mapped into the same representation | Provisional load-aligned mapping implemented; measured mapping open |
 | $D$ | Normalization operator | Reference implementation defined |
 | $\boldsymbol\delta$ | Normalized environmental–intentional differential | Defined |
-| $\boldsymbol\theta$ | Resolving-coordinate vector; originally conceived as the live geometric relationship | Physical meaning and update law open |
+| $\boldsymbol\theta$ | Resolving-coordinate vector; originally conceived as the live geometric relationship | Candidate load-weighted coefficients implemented; predictive update law open |
 | $R$ | Signed scalar constraint residual | Defined |
 | $\mathbf e$ | Component-wise weighted residual | Defined |
 | $E$ | Norm of the component-wise weighted residual | Defined |
@@ -107,7 +107,7 @@ This is a deterministic reference closure given initial coefficients, not an ind
 
 ### 4.4 Outstanding integration requirements
 
-The complete architecture still requires explicit definitions of:
+The complete architecture still requires physically justified definitions and validation of the following (candidate implementations are described in Section 6.1):
 
 - How measured environmental conditions populate $\mathbf d$ and are mapped into $\mathbf V$, including geometry and physical units.
 - How the commanded motion populates $\mathbf U$ in the same comparison space.
@@ -135,7 +135,7 @@ $$\sqrt{\mathbb E[I^2]}=\sqrt{(1-C)^2+3\sigma^2}.$$
 
 At $C=1$ the RMS noise floor is $\sqrt3\sigma$. This relationship applies to the current statistical generator, not to a general environmental field or navigation system.
 
-The present engine implements opposing-pair coupling only. It does not yet implement the full interdependent six-direction architecture, the environmental–intentional resolver, temporal feedback or physical trajectory propagation. Its output sequence consists of independent samples. The magnitude $M$ is not physical energy and $I$ is not established to be a physical phase angle or position error.
+The original `engine.py` implements opposing-pair coupling only. It does not yet implement the full interdependent six-direction architecture, the environmental–intentional resolver, temporal feedback or physical trajectory propagation. Its output sequence consists of independent samples. The magnitude $M$ is not physical energy and $I$ is not established to be a physical phase angle or position error.
 
 The separate outer-product portal computes $T=ww^T$ for an input vector $w$, with $\operatorname{tr}(T)=w^Tw$. This is an algebraic identity; it is not a Cauchy stress model or a verification of Noether's theorem. Coordinate transformation tests and physically derived conservation tests are separate tasks.
 
@@ -156,6 +156,101 @@ The reported GitHub run used 10,000 samples per condition, seed 42, NumPy 2.5.5,
 The four engine RMS results agree with the corresponding analytical predictions to within approximately 0.31%, using the displayed audit values. The independent uniform baseline and the engine at $C=0$ have different sampling distributions and must be distinguished.
 
 The earlier reported 78.40% joint convergence figure is historical and has not been reproduced using the supplied engine and audit criteria. It must not be presented as a currently verified result. A successful workflow confirms execution; it does not validate navigation performance.
+
+## 6.1 Consolidated computational architecture and verification
+
+The following reference experiments have been added without replacing the original statistical engine. Their reported outputs were reproduced by the repository's GitHub Actions workflow on 2026-12-09. They form two related branches: a synthetic algebraic constraint experiment and a known-flow physical simulation. The algebraic redistribution is not used to overwrite the physical loads or propagate the trajectory.
+
+| Module | Responsibility | Reported GitHub verification |
+|---|---|---|
+| `engine.py` / `audit_resonance.py` | Historical opposing-pair generator and Monte Carlo audit | 10,000 samples per condition; Section 6 |
+| `collective_balance.py` | Weighted redistribution of normalized contributions | 72 deterministic cases |
+| `resolver_reference.py` | Normalization, residual diagnostics, reference projection and hypothetical redistribution | 72 redistribution cases plus normalization, projection and input checks |
+| `environmental_load_reference.py` | Aggregate loads at six regions of a rigid body | 7 deterministic checks |
+| `interaction_resolver_reference.py` | Load-aligned environmental–intentional comparison | 108 checks, including 100 seeded identity checks |
+| `trajectory_reference.py` | Time-dependent position, velocity, attitude and angular velocity with diagnostic evaluation | 7 time-domain verification groups |
+
+These counts describe separate, partly overlapping verification procedures; do not add them into a claim of independent physical experiments. The original `test_resonance.py` remains a statistical mean-imbalance check. The existing `app.py` illustrates prescribed error curves, not a controlled three-estimator benchmark.
+
+### 6.1.1 Algebraic collective redistribution
+
+For a perturbation $a$ to contribution $e_j$, define positive provisional receiving weights $w_i$ and their normalized values $p_i=w_i/\sum_{k\ne j} w_k$ for $i\ne j$. The imposed redistribution is:
+
+$$e'_j=e_j+a,\qquad e'_i=e_i-a p_i\quad(i\ne j).$$
+
+Consequently $\sum_i e'_i=\sum_i e_i$. An initial nonzero residual is preserved too. Equal weights are a demonstration choice, not a physical coupling law. At fixed $\mathbf U$, scales and nonzero coefficients, the resolver can construct a hypothetical $V'_i=U_i+s_i e'_i/\theta_i$; it does not replace observed measurements.
+
+The verified example changed the contributions from $[0.60,-0.60,0.30,-0.30,0.20,-0.20]$ to $[0.80,-0.64,0.26,-0.34,0.16,-0.24]$.
+
+| Diagnostic | Before | After |
+|---|---:|---:|
+| $R$ | 0 | 0 |
+| $E$ | 0.989949 | 1.147170 |
+| $G$ | 1.034408 | 1.168418 |
+
+The unchanged signed residual and increased component magnitudes show why algebraic sum preservation cannot alone establish accuracy or convergence.
+
+### 6.1.2 Aggregate physical interaction model
+
+The reference model places six interaction regions at body-fixed offsets of one metre along the positive and negative Cartesian axes. Let $\mathbf r_i$ denote the corresponding world-frame offset from the centre of mass, $\mathbf u_i$ the specified local medium velocity, $\mathbf v$ the actual body velocity, $\boldsymbol\omega$ the actual angular velocity and $b_i>0$ a linear drag coefficient in N s/m. Then
+
+$$\mathbf v_{b,i}=\mathbf v+\boldsymbol\omega\times\mathbf r_i,\qquad
+\mathbf F_i=b_i(\mathbf u_i-\mathbf v_{b,i}).$$
+
+Net force and torque are
+
+$$\mathbf F=\sum_i\mathbf F_i,\qquad \boldsymbol\tau=\sum_i\mathbf r_i\times\mathbf F_i.$$
+
+The six regions each retain a three-dimensional force vector. They are not six scalar force measurements or six independent spatial dimensions. A symmetric body, positive isotropic linear drag at each region and a prescribed flow are explicit model assumptions; waves, pressure, buoyancy, fluid back-reaction and other ship-specific effects are not separately modeled.
+
+Reported checks: a stationary body in a 1 m/s uniform current experiences 12 N net force and zero torque; opposite transverse flows produce zero net force and 4 N m torque. A local forward perturbation produces a 0.02 m/s change in shared body velocity after a 0.1 s step (10 kg body). The forward force changes from 2.000 to 1.960 N, and each of the other five x-force components changes from 0 to -0.040 N. This demonstrates interdependence mediated by body motion within the assumed model, not instantaneous all-to-all physical coupling of the surrounding field.
+
+### 6.1.3 Physical-to-resolver bridge
+
+Use commanded body rates $\mathbf v_c,\boldsymbol\omega_c$ and local intended velocity $\mathbf c_i=\mathbf v_c+\boldsymbol\omega_c\times\mathbf r_i$. For nonzero loads let $\hat{\mathbf f}_i=\mathbf F_i/\|\mathbf F_i\|$. The provisional mapping is
+
+$$V_i=\hat{\mathbf f}_i\cdot\mathbf u_i,\quad U_i=\hat{\mathbf f}_i\cdot\mathbf c_i,\quad
+s_i=s_v,\quad\theta_i=\|\mathbf F_i\|/s_F,$$
+
+where $s_v>0$ is a speed scale and $s_F>0$ a force scale. An unloaded region uses a fixed illustrative projection direction and zero weight. All full force vectors and moment arms are retained separately.
+
+The resulting dimensionless residual satisfies the power-like identity
+
+$$s_v s_F R=\sum_i\mathbf F_i\cdot(\mathbf u_i-\mathbf c_i)
+=\mathcal D+\mathbf F\cdot(\mathbf v-\mathbf v_c)+\boldsymbol\tau\cdot(\boldsymbol\omega-\boldsymbol\omega_c),$$
+
+$$\mathcal D=\sum_i b_i\|\mathbf u_i-\mathbf v_{b,i}\|^2\ge0.$$
+
+The dimensional terms are powers in watts. This identity holds for the selected model and coefficients; it is not a derived universal conservation law. The reported 100 seeded checks confirm numerical consistency. With unit reference scales the stationary body in uniform current yields $R=12$ for zero commanded velocity but $R=0$ when commanded velocity equals the flow, even though force remains 12 N. Therefore this candidate residual cannot uniquely determine physical motion. It is a diagnostic, not an estimator or control law.
+
+### 6.1.4 Persistent motion over time
+
+`trajectory_reference.py` uses the bridge and load model each step. It assumes mass $m>0$, spherical rotational inertia $J>0$, body-to-world attitude $Q$, and no applied propulsion or control. Given $\mathbf p,\mathbf v,Q,\boldsymbol\omega$, it evaluates the prescribed flow at $\mathbf p+Q\mathbf r_i^{body}$. The dynamics are
+
+$$\dot{\mathbf p}=\mathbf v,\quad m\dot{\mathbf v}=\mathbf F,\quad J\dot{\boldsymbol\omega}=\boldsymbol\tau,\quad\dot Q=[\boldsymbol\omega]_\times Q.$$
+
+The code updates position and rates with explicit first-order steps and attitude via a rotation exponential. It recalculates all regional loads at the next step. The resolver is evaluated on the same samples; its residual does not drive the state update. Commanded rates are comparison inputs only, not actuators. The code includes a conservative step restriction for linear drag damping, not a general stability guarantee.
+
+Reported analytic comparison:
+
+| Quantity | Simulation | Analytical reference |
+|---|---:|---:|
+| Uniform-current position at 5 s (m) | 4.16865867 | 4.16873229 |
+| Final velocity (m/s) | 0.99760959 | 0.99752125 |
+| Rotational damping angular velocity (rad/s) | 0.03972096 | 0.04076220 |
+| Rotational displacement (rad) | 0.60017440 | 0.59952362 |
+
+| Time step (s) | Absolute uniform-current position error (m) |
+|---:|---:|
+| 0.04 | 0.00028556 |
+| 0.02 | 0.00014575 |
+| 0.01 | 0.00007362 |
+
+The approximately halving error with halved steps is consistent with first-order integration in this test. In the zero-residual counterexample the initial force is 12 N and position after 1 s is 0.41584668 m. The command changes the diagnostic but not the passive trajectory. Analytic references are solutions to the same assumed dynamics, not independent measured ground truth.
+
+### 6.1.5 Current integration boundary
+
+The reference implementation now contains a persistent, known-flow physical simulation of six environmental regions and a simultaneously evaluated normalized resolver. It does not yet show that the resolver contributes information to an estimated trajectory beyond established force and torque equations. In particular, the weighted algebraic redistribution, candidate projection and physical load feedback are distinct operations. The next research task is to specify an observable, physically justified resolver-to-estimate update and test it against a conventional coupled estimator using identical inputs and independently evaluated errors. No additional physical law is inferred from the current checks.
 
 ## 7. Measurement and navigation integration
 
@@ -196,16 +291,16 @@ Keep this working specification in `vector_lab` alongside the verified numerical
 | Q02 | Define composite environmental influence and collective interdependence | Conceptually resolved |
 | Q03 | Define zero as dynamic relationship resolution, not absence of motion | Conceptually resolved; physical closure open |
 | Q04 | Align notation and normalization across implementations | Proposed in this revision |
-| Q05 | Establish a physical or explicitly phenomenological coupling rule for all six directions | Open |
-| Q06 | Connect directional interactions to the resolver and propagated body state | Open |
+| Q05 | Establish a physical or explicitly phenomenological coupling rule for all six directions | Algebraic redistribution and body-mediated linear-drag reference implemented; calibrated physical law open |
+| Q06 | Connect directional interactions to the resolver and propagated body state | Common-cycle diagnostic and passive time propagation verified; resolver-to-estimate closure open |
 | Q07 | Reconcile historical 78.40% result | Open |
-| Q08 | Establish reproducible dynamic and estimator comparisons | Open |
+| Q08 | Establish reproducible dynamic and estimator comparisons | Synthetic forward simulation checked against analytical solutions; estimator comparison open |
 | Q09 | Validate performance with independent ground truth | Open |
 
-The next mathematical task is Q05–Q06: formalize the coupling relationship and define the information needed to map it to body motion. Do not infer physical validity merely from forcing the residual to zero. Any new implementation must be identified as a proposed model until validated, and the existing engine and audit baseline should be preserved.
+The immediate documentation task is to align repository READMEs and the white paper with this specification and the verified results. The next mathematical task is Q06–Q08: define and test a resolver-to-estimate update without using hidden truth or forcing a zero residual as evidence of navigation accuracy. Do not infer physical validity merely from forcing the residual to zero. Any new implementation must be identified as a proposed model until validated, and the existing engine and audit baseline should be preserved.
 
 ## 11. Provenance and change control
 
-This revision consolidates the author's prior six-vector discussions (including the August 2026 environmental–intentional formulation), the author's December 2026 clarification of composite directional interactions, the supplied repository documents and code, and the reported GitHub audit output. The notation conventions and repository responsibilities are proposed editorial decisions. The complete late-2025 development archive has not been recovered; no claim is made that this specification exhausts all historical formulations.
+Revision 0.2 preserves the foundational decisions in revision 0.1 and incorporates the reported GitHub verification outputs and inspection of the five new reference modules. It does not claim direct inspection of the live repository or independent physical validation. This specification consolidates the author's prior six-vector discussions (including the August 2026 environmental–intentional formulation), the author's December 2026 clarification of composite directional interactions, the supplied repository documents and code, and the reported GitHub audit output. The notation conventions and repository responsibilities are proposed editorial decisions. The complete late-2025 development archive has not been recovered; no claim is made that this specification exhausts all historical formulations.
 
 Record each subsequent decision here before changing dependent code or public claims. Preserve historical versions through Git commits, document any changes to model assumptions and thresholds, and attach reproducible verification to new quantitative claims.
