@@ -36,3 +36,6 @@ jobs:
 
       - name: Verify Integrated Interaction Resolver
         run: python interaction_resolver_reference.py
+
+      - name: Verify Continuous Trajectory Propagation
+        run: python trajectory_reference.py
